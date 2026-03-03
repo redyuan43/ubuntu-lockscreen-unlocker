@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Face Unlock 开启
+Comment=启用并启动锁屏人脸解锁服务
+Exec=__REPO_DIR__/face_unlock_ctl.sh enable
+Icon=system-run
+Terminal=false
+StartupNotify=true
+Categories=Utility;System;

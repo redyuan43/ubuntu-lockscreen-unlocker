@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Face Unlock 移除
+Comment=移除锁屏人脸解锁服务和快捷入口
+Exec=__REPO_DIR__/face_unlock_ctl.sh remove
+Icon=edit-delete
+Terminal=false
+StartupNotify=true
+Categories=Utility;System;

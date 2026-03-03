@@ -1,138 +1,105 @@
 # Ubuntu Lockscreen Unlocker
 
-A Python-based virtual keyboard tool to simulate keyboard input on the Ubuntu lock screen using the `uinput` kernel module.
+Ubuntu 锁屏后使用人脸识别自动输入密码解锁。
 
-## Features
+## 当前方案
 
-- ✅ Works on Ubuntu lock screen (GNOME/GDM)
-- ✅ Simulates real keyboard input via virtual input device
-- ✅ Supports full unlock flow: Wake → Type Password → Submit
-- ✅ Adjustable typing speed and delays
-- ✅ No physical keyboard required
+- 锁屏时监听 GNOME ScreenSaver 的 dbus 事件
+- 调用 EMEET PIXY 人脸识别 helper 持续识别目标用户
+- 识别成功后，通过 `uinput` 虚拟键盘输入密码
+- 密码默认保存在系统 `keyring`，不再写在仓库配置里
+- 日常使用通过桌面快捷入口完成，不需要手动敲 `systemctl --user ...`
 
-## Requirements
+## 依赖
 
-- Ubuntu 20.04+ (or other GNOME-based distributions)
-- Python 3.6+
-- `evdev` Python library
-- Root privileges (for `/dev/uinput` access)
+- Ubuntu 20.04+
+- `python3`
+- `python3-evdev`
+- `zenity`
+- `libnotify-bin`
+- 已准备好的 EMEET PIXY 项目：
+  - `/home/dgx/github/emeet-pixy-face-tracker`
+  - `.venv`
+  - `var/face_gallery.json`
+  - `models/arcfaceresnet100-8.onnx`
 
-## Installation
+## 安装
 
-### 1. Install Dependencies
-
-```bash
-sudo apt update
-sudo apt install -y python3-evdev
-```
-
-### 2. Load uinput Module
-
-```bash
-sudo modprobe uinput
-```
-
-To load automatically on boot:
-```bash
-echo "uinput" | sudo tee /etc/modules-load.d/uinput.conf
-```
-
-### 3. Setup udev Rules (Optional but recommended)
+在仓库目录运行：
 
 ```bash
-sudo cp 99-uinput.rules /etc/udev/rules.d/
-sudo udevadm control --reload-rules
-sudo udevadm trigger
+./install_service.sh
 ```
 
-## Usage
+安装完成后，会在应用菜单中出现 3 个入口：
 
-### Quick Test
+- `Face Unlock 开启`
+- `Face Unlock 停止`
+- `Face Unlock 移除`
+
+## 日常使用
+
+### 开启
+
+从应用菜单运行 `Face Unlock 开启`：
+
+- 如果 keyring 里还没有保存密码，会弹框要求输入并确认一次
+- 随后会安装/刷新 user service
+- 启用开机自启，并立即启动服务
+
+### 停止
+
+从应用菜单运行 `Face Unlock 停止`：
+
+- 会停止服务
+- 同时取消开机自启
+
+### 移除
+
+从应用菜单运行 `Face Unlock 移除`：
+
+- 会停止并禁用服务
+- 删除 user service 文件
+- 删除桌面快捷入口
+- 保留仓库目录
+- 保留 keyring 中的密码
+
+## systemd 说明
+
+这是 `systemd --user` 服务。
+
+这意味着：
+
+- 你启用后，重启电脑并重新进入图形桌面后，服务会自动恢复
+- 不需要每次都手动启动
+- 它不是登录前的系统级服务，而是用户图形会话中的服务
+
+## 手动调试
+
+如果需要前台看日志：
 
 ```bash
-# Run with 20-second delay to lock screen manually
-sudo ./unlock_slow.sh "your_password" 20
+systemctl --user stop face-unlock.service
+python3 face_unlock_daemon.py --verbose
 ```
 
-**Steps:**
-1. Run the command above
-2. Immediately lock your screen (`Super + L`)
-3. Wait for the program to unlock your screen automatically
-
-### Advanced Usage
+后台日志：
 
 ```bash
-# Basic unlock (fast version)
-sudo python3 lockscreen_keyboard_full.py "your_password"
-
-# Without wake (if password field is already active)
-sudo python3 lockscreen_keyboard_full.py "your_password" --no-wake
-
-# Custom delays
-sudo python3 lockscreen_keyboard_full.py "your_password" --wake-delay 2.0 --start-delay 1.0
-
-# Read password from file (more secure)
-echo "your_password" > ~/.password.txt
-sudo python3 lockscreen_keyboard_full.py --password-file ~/.password.txt
-chmod 600 ~/.password.txt
+journalctl --user -u face-unlock.service -f
 ```
 
-## Files
+## 安全
 
-| File | Description |
-|------|-------------|
-| `unlock_slow.sh` | **Recommended** - Slow, reliable unlock script |
-| `lockscreen_keyboard_full.py` | Full-featured Python unlocker |
-| `lockscreen_keyboard.py` | Simple keyboard simulator |
-| `test_unlock_full.sh` | Test script with countdown |
-| `99-uinput.rules` | udev rules for device permissions |
+- 默认使用 `keyring` 保存密码
+- 不要把 `face_unlock_config.py` 改回明文密码模式，除非只是临时调试
+- 解锁时密码通过临时文件传递给 root 脚本，执行后即删除
 
-## How It Works
+## 主要文件
 
-1. **Create Virtual Device**: Uses Linux `uinput` to create a virtual keyboard device
-2. **Wake Screen**: Sends `Enter` key to wake up the lock screen
-3. **Type Password**: Simulates keystrokes for each character
-4. **Submit**: Sends `Enter` to submit the password
-
-The virtual device appears as a real keyboard to the system, allowing input even when the screen is locked.
-
-## Troubleshooting
-
-### "Permission Denied" Error
-```bash
-# Run with sudo
-sudo ./unlock_slow.sh "password"
-```
-
-### "Invalid argument" Error
-The `uinput` module may not be loaded:
-```bash
-sudo modprobe uinput
-```
-
-### Characters Not Received
-Use the slow version which has longer delays between keystrokes:
-```bash
-sudo ./unlock_slow.sh "password"
-```
-
-### Lock Screen Not Responding to Input
-Some lock screens may require mouse click to focus. Try:
-1. Manually click the password field
-2. Then run the unlocker
-
-## Security Warning
-
-⚠️ **This tool is for legitimate automation purposes only.**
-
-- Never store passwords in plain text files without proper permissions
-- Be cautious when using on shared systems
-- Consider using password managers with proper encryption
-
-## License
-
-MIT License - See [LICENSE](LICENSE) file
-
-## Author
-
-Created for Ubuntu lock screen automation.
+- `face_unlock_daemon.py`: 主守护进程
+- `face_unlock_recognizer.py`: 限时识别 helper
+- `lockscreen_keyboard_full.py`: 锁屏输入脚本
+- `face_unlock_ctl.sh`: 桌面快捷入口后端控制脚本
+- `install_service.sh`: 安装 service 和桌面入口
+- `uninstall_service.sh`: 卸载 service 和桌面入口

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Face Unlock 停止
+Comment=停止并禁用锁屏人脸解锁服务
+Exec=__REPO_DIR__/face_unlock_ctl.sh disable
+Icon=process-stop
+Terminal=false
+StartupNotify=true
+Categories=Utility;System;
